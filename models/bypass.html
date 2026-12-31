@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gastric bypass hernia spaces</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Atkinson;src:url(../fonts/atkinson-hyperlegible-next.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:light;--bg:#fff;--ink:#0d1f21;--mut:#48605f;--red:#a31e19;--line:#cfdada;--chip:#edf3f3;--mark:#5a2a8f;--on:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111a1b;--ink:#e6eded;--mut:#9db2b2;--red:#ff9f96;--line:#2c3c3d;--chip:#1a2627;--mark:#c0a5f1;--on:#1c1030}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Atkinson,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+#v{flex:1;position:relative;min-height:200px;touch-action:none;cursor:grab;overflow:hidden}
+#v canvas{display:block;position:absolute;inset:0}
+.l{position:absolute;left:0;top:0;font-weight:600;font-size:14px;line-height:1.15;white-space:nowrap;pointer-events:none;background:var(--bg);padding:2px 7px;border-radius:4px;border:1px solid var(--line)}
+.l.hot{color:#fff;background:#a31e19;border-color:#a31e19}
+footer{padding:10px 14px 12px;border-top:1px solid var(--line)}
+h1{font-weight:700;font-size:18px;line-height:1.2;margin:0 0 3px}
+h1.hot{color:var(--red)}
+#t{margin:0;max-width:72ch;min-height:4.3em}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+button{font:600 16px Atkinson,system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--chip);color:var(--ink);cursor:pointer}
+button.p{background:var(--mark);color:var(--on);border-color:var(--mark)}
+button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#d{display:flex;gap:4px;flex:1 1 240px}
+#d button{flex:1;padding:0;font-size:15px}#d button[aria-current=step]{background:var(--ink);color:var(--bg)}
+small{color:var(--mut);font-size:13px;display:block;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="v" role="img" aria-label="3D model of the bypass. Drag to rotate."></div>
+<footer><h1 id="h">1. Before surgery</h1><p id="t">Loading the 3D model.</p>
+<div class="row"><button id="play" class="p">Pause</button><button id="prev">Back</button><button id="next">Next</button><div id="d"></div></div>
+<small>Drag to rotate, pinch or scroll to zoom. Simplified: limbs are short, and the Roux mesentery above the colon is trimmed so you can see behind it.</small></footer>
+<script src="three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),V=(x,y,z)=>new THREE.Vector3(x,y,z),box=$('v');
+const S=[
+{h:'1. Before surgery',t:'The small bowel (green, then blue) hangs off one continuous sheet, the mesentery (tan). It is anchored to the back wall. There is no hole anywhere.',s:0,c:[2.5,.5,11],k:[0,.3,0],l:['stom','colon','mesoc','mes']},
+{h:'2. Divide the stomach and bowel',t:'Staple off a small pouch. Then divide the jejunum, and its mesentery with it. One sheet is now two sheets, with a slit between them.',s:1,c:[2.5,-1.5,10.5],k:[.2,.2,0],l:['pouch','slit','rem']},
+{h:'3. Bring the Roux limb up',t:'The blue end goes up in front of the colon to the pouch. It drags its own mesentery with it. The green limb is left behind, carrying bile and pancreatic juice.',s:2,c:[5,1,10],k:[0,.4,0],l:['pouch','roux','bp','colon']},
+{h:'4. Join the bowel at the bottom',t:'The green limb is sewn into the side of the blue limb. That is the J-J. The bowel is connected again, but the sheets behind it are not.',s:3,c:[3,-1.5,10.5],k:[0,.1,0],l:['roux','bp','jj','cc']},
+{h:"5. Gap one: Petersen's",hot:1,t:'Seen from the side. The roof is the colon and mesocolon. The floor is the Roux mesentery. Bowel slides through sideways, behind the Roux limb.',s:3,g:'P',c:[9.2,1.6,3.6],k:[0,.6,-.2],l:['colon','rouxm','roux','P']},
+{h:'6. Gap two: the J-J',hot:1,t:'Seen from below. The bowel is joined at the front, but the two mesentery sheets spread apart behind it. Bowel slips through that triangle.',s:3,g:'J',c:[1.6,-6.8,4.6],k:[.2,-1.5,-.5],l:['bpm','rouxm2','jj','J']},
+{h:'7. Gap three: the mesocolon window',hot:1,t:'Retrocolic only. Here the Roux limb goes behind the colon, through a hole cut in the mesocolon. Bowel squeezes up beside the limb.',s:4,g:'W',c:[4.6,-4.2,6],k:[.1,1,-.5],l:['colon','mesoc','roux','W']},
+{h:'8. The fix: close every gap',t:"Antecolic bypass again. Sew sheet to sheet with running permanent suture. Petersen's closes the Roux mesentery to the mesocolon. The J-J closes the two leaves together.",s:3,g:'X',c:[7.6,-3.6,6.4],k:[0,-.3,-.2],l:['Pc','Jc']}];
+const N=72,lerp=(a,b,t)=>a+(b-a)*t;
+const samp=(a,n=N)=>new THREE.CatmullRomCurve3(a.map(p=>V(...p)),false,'centripetal').getSpacedPoints(n);
+const J=[0,-2.6,.6],AR=V(1,-.8,-1.9),BR=V(-.35,-1.45,-1.9);
+// bowel paths per state: a = proximal (BP), b = Roux + common channel
+const T=[1,.55,-1.7],aEnd=[T,[2.2,.3,-.6],[2.5,-1,.3],[1.5,-2.2,.7],[.22,-2.6,.65]];
+const cc=[[-.7,-3.2,.6],[-1.6,-3.4,.2],[-2.6,-3.3,-.3]];
+const up=[[.1,3.35,-.2],[-.05,2.7,.75],[-.1,1.7,1.4],[-.1,.5,1.3],[-.05,-1.1,.95],J,...cc];
+const ret=[[.1,3.35,-.2],[-.05,2.6,-.35],[-.05,1.9,-.6],[-.05,1.25,-.6],[-.05,.4,-.05],[-.05,-1.1,.75],J,...cc];
+const pa=[[T,[2.3,.3,-.6],[2.7,-1,.3],[2.1,-2,.6],[1.1,-2.5,.7]],[T,[2.3,.3,-.6],[2.8,-.9,.3],[2.5,-1.8,.6],[1.8,-2.3,.7]],[T,[2.3,.3,-.6],[2.8,-.9,.3],[2.5,-1.8,.6],[1.8,-2.3,.7]],aEnd,aEnd];
+const pb=[[[1.1,-2.5,.7],[.4,-2.7,.7],[-.4,-2.9,.7],...cc],[[.4,-2.6,.7],[.1,-2.75,.7],[-.4,-2.95,.7],...cc],up,up,ret];
+const inner=(P,st,w)=>P.map((p,i)=>{const s=i/N;
+ if(w=='a'){const e=st==0?V(.6,-.8,-1.9):AR;return V(1,.45,-1.9).lerp(e,s)}
+ if(st<2)return (st==0?V(.6,-.8,-1.9):V(.2,-.9,-1.9)).lerp(V(-1.9,-2.7,-1.9),s);
+ const y0=.35,top=V(.15,-.1,-1.9),end=V(-1.9,-2.7,-1.9);
+ let r;if(p.y>-2.6&&i<N*.8){r=top.clone().lerp(BR,Math.min(1,Math.max(0,(y0-p.y)/(y0+2.6))))}else{const k=Math.min(1,Math.max(0,(-p.x)/2.6));r=BR.clone().lerp(end,k)}
+ const strip=p.clone().add(V(.02,-.05,-.3)),k=Math.min(1,Math.max(0,(y0+.12-p.y)/.12));return strip.lerp(r,k)});
+const ST=[0,1,2,3,4].map(i=>{const a=samp(pa[i]),b=samp(pb[i]);return{a,b,ai:inner(a,i,'a'),bi:inner(b,i,'b')}});
+const mix=(x,y,t)=>x.map((p,i)=>p.clone().lerp(y[i],t));
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));box.prepend(R.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,60);
+sc.add(new THREE.HemisphereLight(0xffffff,0x998888,.85));const dl=new THREE.DirectionalLight(0xffffff,.55);sc.add(dl);
+const mat=(c,o=1)=>new THREE.MeshPhongMaterial({color:c,shininess:35,specular:0x333333,side:THREE.DoubleSide,transparent:o<1,opacity:o});
+const add=(g,m)=>{const x=new THREE.Mesh(g,m);sc.add(x);return x};
+const tubeG=(P,r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P),P.length>40?110:60,r,14,false);
+const cap=(c)=>add(new THREE.SphereGeometry(1,18,14),c);
+// variable-radius tube for stomach
+function vtube(ps,rs,m){const c=new THREE.CatmullRomCurve3(ps.map(p=>V(...p))),g=new THREE.TubeGeometry(c,70,1,22,false),q=g.attributes.position;
+ for(let i=0;i<=70;i++){const o=c.getPointAt(i/70),f=i/70*(rs.length-1),k=Math.min(rs.length-2,f|0),r=lerp(rs[k],rs[k+1],f-k);for(let j=0;j<=22;j++){const n=i*23+j;q.setXYZ(n,o.x+(q.getX(n)-o.x)*r,o.y+(q.getY(n)-o.y)*r,o.z+(q.getZ(n)-o.z)*r)}}
+ g.computeVertexNormals();return add(g,m)}
+const pink=mat(0xe79a90),grn=mat(0x4fae62),blu=mat(0x3f86d0),pur=mat(0xa27fc8);
+const pouch=new THREE.Group();sc.add(pouch);
+{const e=add(tubeG([V(.1,5,-.6),V(.1,4.4,-.6),V(.1,3.9,-.5)],.2),pink),p=add(new THREE.SphereGeometry(.44,24,18),pink);p.position.set(.1,3.65,-.45);p.scale.set(1,.85,.9);pouch.add(e,p)}
+const rem=vtube([[1.1,4.15,-.95],[1.75,3.7,-.95],[1.6,2.95,-.95],[.7,2.5,-.95],[-.5,2.55,-.95],[-1.2,2.75,-1]],[.1,.62,.62,.52,.36,.22],pink);
+const whole=vtube([[.1,3.75,-.5],[.7,3.85,-.75],[1.45,3.6,-.95]],[.4,.56,.6],pink);
+add(tubeG([V(-1.2,2.75,-1),V(-1.95,2.6,-1.3),V(-2.1,1.6,-1.75),V(-1.7,.6,-1.85),V(-.4,.35,-1.85),V(1,.55,-1.7)],.2),grn);
+const colP=samp([[-3.3,1.2,.2],[-1.8,1.6,.55],[0,1.5,.6],[1.8,1.75,.55],[3.3,2.1,.1]],80);add(tubeG(colP,.36),pur);
+for(const p of[colP[0],colP[80]]){const c=cap(pur);c.scale.setScalar(.36);c.position.copy(p)}
+const wall=add(new THREE.PlaneGeometry(6.6,7),mat(0xb99a7a,.28));wall.position.set(0,-.3,-1.98);
+// mesocolon with optional hole
+const mcP=(u,v)=>{const c=colP[Math.round(u*80)],x=lerp(c.x,c.x*.78,v);return V(x,lerp(c.y-.05,1.05,v),lerp(c.z-.2,-1.93,v))};
+const HC=[.18,1.3,-.68],hole=(p)=>((p.x-HC[0])/.72)**2+((p.z-HC[2])/.5)**2<1;
+function mc(h){const g=new THREE.BufferGeometry(),a=[],ix=[],nu=80,nv=60;for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const p=mcP(i/nu,j/nv);a.push(p.x,p.y,p.z)}
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const n=i*(nv+1)+j;if(h&&hole(mcP((i+.5)/nu,(j+.5)/nv)))continue;ix.push(n,n+1,n+nv+1,n+1,n+nv+2,n+nv+1)}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.setIndex(ix);g.computeVertexNormals();return add(g,mat(0xc9b0e6,.82))}
+const m0=mc(0),m1=mc(1);
+// dynamic sheets and tubes
+const tan=mat(0xf0c987,.86),vl=new THREE.LineBasicMaterial({color:0xc4574f});
+const mk=()=>{const g=new THREE.BufferGeometry(),ix=[],M=8;for(let i=0;i<N;i++)for(let j=0;j<M;j++){const n=i*(M+1)+j;ix.push(n,n+1,n+M+1,n+1,n+M+2,n+M+1)}g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((N+1)*(M+1)*3),3));g.setIndex(ix);const s=add(g,tan);s.frustumCulled=false;
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(Math.ceil((N+1)/5)*6),3));const l=new THREE.LineSegments(lg,vl);l.frustumCulled=false;sc.add(l);return{g,lg,M}};
+const sa=mk(),sb=mk(),ta=add(new THREE.BufferGeometry(),grn),tb=add(new THREE.BufferGeometry(),blu),ca=cap(grn),cb=cap(blu),cd=cap(blu);[ca,cb,cd].forEach(c=>c.scale.setScalar(.21));
+const setS=(o,P,Q)=>{const q=o.g.attributes.position;P.forEach((p,i)=>{for(let j=0;j<=o.M;j++){const t=j/o.M;q.setXYZ(i*(o.M+1)+j,lerp(p.x,Q[i].x,t),lerp(p.y,Q[i].y,t),lerp(p.z,Q[i].z,t))}});q.needsUpdate=true;o.g.computeVertexNormals();
+ const l=o.lg.attributes.position;let n=0;for(let i=0;i<=N;i+=5){l.setXYZ(n++,P[i].x,P[i].y,P[i].z);l.setXYZ(n++,Q[i].x,Q[i].y,Q[i].z)}l.needsUpdate=true};
+const cur={};
+function shape(x,y,t){const o={};for(const k of['a','b','ai','bi'])o[k]=mix(x[k],y[k],t);Object.assign(cur,o);
+ setS(sa,o.a,o.ai);setS(sb,o.b,o.bi);ta.geometry.dispose();ta.geometry=tubeG(o.a,.2);tb.geometry.dispose();tb.geometry=tubeG(o.b,.2);ca.position.copy(o.a[N]);cb.position.copy(o.b[0]);cd.position.copy(o.b[N])}
+// gaps
+const poly=(pts)=>{const c=pts.reduce((a,b)=>a.clone().add(b),V(0,0,0)).multiplyScalar(1/pts.length),a=[];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];a.push(c.x,c.y,c.z,p.x,p.y,p.z,q.x,q.y,q.z)});const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();return g};
+const edge=(pts,r,m)=>{const g=new THREE.Group();pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(p,q),1,r,8),m));const s=new THREE.Mesh(new THREE.SphereGeometry(r,8,8),m);s.position.copy(p);g.add(s)});sc.add(g);return g};
+const red=new THREE.MeshBasicMaterial({color:0xe0202e}),rf=new THREE.MeshBasicMaterial({color:0xff3b48,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false});
+const Pp=[V(-.1,1.15,1.17),V(-.02,1.1,.62),V(0,1.02,-1.88),V(.13,-.08,-1.88),V(-.1,.4,1.08)],Jp=[V(.02,-2.5,.42),AR.clone(),BR.clone()],Wp=[...Array(28)].map((_,i)=>{const a=i/28*Math.PI*2,x=HC[0]+.72*Math.cos(a),z=HC[2]+.5*Math.sin(a);return V(x,lerp(1.47,1.05,(.4-z)/2.33),z)});
+const D={P:{p:Pp},J:{p:Jp},W:{p:Wp}};for(const k in D){const d=D[k];d.f=add(poly(d.p),rf);d.e=edge(d.p,.04,red);d.c=add(poly(d.p),mat(0xf0c987))}
+const thr=new THREE.MeshBasicMaterial({color:0x10131a});
+const st=(a,b,n,off)=>{const g=new THREE.Group();for(let i=0;i<n;i++){const c=a.clone().lerp(b,(i+.5)/n),s=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(c.clone().add(off),c.clone().sub(off)),1,.028,6),thr);g.add(s)}sc.add(g);return g};
+const sP=st(V(.05,.72,.9),V(.12,.48,-1.8),14,V(0,.17,.09)),sJ=st(V(.05,-2.3,.22),V(.33,-1.13,-1.85),12,V(.17,.02,-.04));
+// herniating loop
+const ora=mat(0xf28c1e),lp=add(new THREE.BufferGeometry(),ora),lc=[cap(ora),cap(ora)];
+const jn=AR.clone().sub(Jp[0]).cross(BR.clone().sub(Jp[0])).normalize();if(jn.y>0)jn.negate();
+const LO={P:{o:V(0,.62,-.45),d:V(1,0,0),w:V(0,.05,.36),r:.15},J:{o:V(.3,-1.42,-1.25),d:jn,w:V(.27,.1,0),r:.13},W:{o:V(.55,1.28,-.7),d:V(-.02,1,-.05).normalize(),w:V(.02,0,.24),r:.13}};
+function loop(k,t){const on=!!LO[k];lp.visible=lc[0].visible=lc[1].visible=on;if(!on)return;const o=LO[k],tail=-1.15,tip=lerp(-.75,k=='W'?.75:1.2,t),at=(s,w)=>o.o.clone().addScaledVector(o.d,s).addScaledVector(o.w,w);
+ const P=[at(tail,-1),at(lerp(tail,tip,.5),-1),at(tip-.12,-1.15),at(tip+.16,0),at(tip-.12,1.15),at(lerp(tail,tip,.5),1),at(tail,1)];lp.geometry.dispose();lp.geometry=tubeG(P,o.r);[P[0],P[6]].forEach((p,i)=>{lc[i].position.copy(p);lc[i].scale.setScalar(o.r)})}
+// labels
+const LB={stom:['Stomach',()=>V(1.9,3.5,-.6)],pouch:['Pouch',()=>V(-.5,3.75+pouch.position.y,-.3)],rem:['Bypassed stomach',()=>V(2,3.1,-.6)],colon:['Transverse colon',()=>V(-2.1,1.55,.9)],mesoc:['Mesocolon',()=>V(1.7,1.25,-.8)],mes:['Mesentery',()=>V(.9,-1.3,-.4)],slit:['Slit',()=>V(.8,-1.9,.1),1],roux:['Roux limb',()=>cur.b[Math.round(N*.36)].clone().add(V(-.45,0,.2))],bp:['BP limb',()=>cur.a[Math.round(N*.45)].clone().add(V(.5,0,0))],jj:['J-J join',()=>V(.1,-2.95,.8)],cc:['Common channel',()=>V(-1.9,-3.75,.3)],rouxm:['Roux mesentery',()=>V(0,-.75,-.4)],rouxm2:['Roux mesentery',()=>V(-1,-1.9,-1.1)],bpm:['BP mesentery',()=>V(2,-.3,-1)],
+P:["Petersen's",()=>V(0,.75,-2.75),1],J:['J-J gap',()=>V(1.75,-1.05,-1.9),1],W:['Mesocolon window',()=>V(2,.55,-.7),1],Pc:["Petersen's closed",()=>V(.1,.6,-.6)],Jc:['J-J closed',()=>V(.2,-1.75,-.7)]};
+for(const k in LB){const e=document.createElement('div');e.className='l'+(LB[k][2]?' hot':'');e.textContent=LB[k][0];e.hidden=true;box.append(e);LB[k].e=e}
+let W=1,H=1;const size=()=>{W=box.clientWidth;H=box.clientHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()};const ro=new ResizeObserver(size);ro.observe(box);size();
+let i=0,from=ST[0],to=ST[0],t0=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,calm=!playing,sph=new THREE.Spherical(),look=V(0,0,0),s1=new THREE.Spherical(),k1=V(0,0,0),zoom=1,free=false;
+const setP=()=>$('play').textContent=playing?'Pause':'Play';
+function go(n,snap){i=(n+S.length)%S.length;const s=S[i];from={a:cur.a||ST[0].a,b:cur.b||ST[0].b,ai:cur.ai||ST[0].ai,bi:cur.bi||ST[0].bi};to=ST[s.s];t0=performance.now()-(snap?1e5:0);free=false;zoom=1;
+ s1.setFromVector3(V(...s.c).sub(V(...s.k)));k1.set(...s.k);if(snap||calm){sph.copy(s1);look.copy(k1)}
+ $('h').textContent=s.h;$('h').className=s.hot?'hot':'';$('t').textContent=s.t;for(const k in LB)LB[k].e.hidden=!s.l.includes(k);
+ [...$('d').children].forEach((b,j)=>j==i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'))}
+S.forEach((s,j)=>{const b=document.createElement('button');b.textContent=j+1;b.title=s.h;b.setAttribute('aria-label',s.h);b.onclick=()=>{playing=false;setP();go(j)};$('d').append(b)});
+$('next').onclick=()=>{playing=false;setP();go(i+1)};$('prev').onclick=()=>{playing=false;setP();go(i-1)};$('play').onclick=()=>{playing=!playing;setP();if(playing)go(i==S.length-1?0:i)};
+const pt=new Map();let pd=0;
+box.onpointerdown=e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);box.setPointerCapture(e.pointerId);free=true;playing=false;setP()};
+box.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size>1){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoom=Math.min(2,Math.max(.4,zoom*pd/d));pd=d;return}sph.theta-=dx*.008;sph.phi=Math.min(3.05,Math.max(.1,sph.phi-dy*.008))};
+box.onpointerup=box.onpointercancel=e=>{pt.delete(e.pointerId);pd=0};
+box.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2,Math.max(.4,zoom*(1+e.deltaY*.001)))},{passive:false});
+const ease=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;let done=null;
+function frame(now){const s=S[i],el=(now-t0)/1000,k=ease(Math.min(1,calm?1:el/2.2)),key=i+'|'+k;
+ if(key!==done){shape(from,to,k);done=key}
+ pouch.position.y=lerp(pouch.position.y,s.s>0?.28:0,calm?1:.06);
+ if(!free){const f=calm?1:.05;let dt=s1.theta-sph.theta;sph.theta+=dt*f;sph.phi=lerp(sph.phi,s1.phi,f);sph.radius=lerp(sph.radius,s1.radius,f);look.lerp(k1,f)}
+ const sway=playing&&!calm?Math.sin(el*.7)*.14:0,q=new THREE.Spherical(sph.radius*zoom*Math.max(1,1.02/cam.aspect),sph.phi,sph.theta+sway);cam.position.setFromSpherical(q).add(look);cam.lookAt(look);dl.position.copy(cam.position).add(V(-2,4,0));
+ const rdy=k>=1;m1.visible=s.s==4&&(k>.35);m0.visible=!m1.visible;whole.visible=s.s==0;const go2=s.g=='P'||s.g=='X'?.3:1;grn.transparent=go2<1;grn.opacity=go2;grn.depthWrite=go2==1;
+ for(const d in D){const on=rdy&&s.g==d;D[d].f.visible=on;D[d].e.visible=on;D[d].c.visible=rdy&&s.g=='X'&&d!='W'}sP.visible=sJ.visible=rdy&&s.g=='X';
+ rf.opacity=.3+.12*Math.sin(now/300);const lt=calm?1:ease(Math.min(1,Math.max(0,((el-3)%5)/2.2)));loop(rdy&&(calm||el>3)?s.g:'',lt);
+ cam.updateMatrixWorld();for(const n of s.l){const L=LB[n],p=L[1]().project(cam),w=L.e.offsetWidth,x=Math.min(W-w-6,Math.max(6,(p.x+1)/2*W-w/2)),y=Math.min(H-26,Math.max(2,(1-p.y)/2*H-12));L.e.style.transform=`translate(${x}px,${y}px)`}
+ R.render(sc,cam);if(playing&&el>(s.hot?11:8)){if(i==S.length-1){playing=false;setP()}else go(i+1)}requestAnimationFrame(frame)}
+setP();go(0,true);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

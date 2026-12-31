@@ -1,8 +1,34 @@
-// ABSITE Trainer offline cache. Bump V when files change.
-const V='absite-v1';
-const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-// Network first so updates arrive when online; cache when offline.
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
-  e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||caches.match('index.html'))))});
+// Offline copy of the whole trainer. Change VERSION every time any file changes, or phones keep the old one.
+const VERSION = '2.0.1';
+const NAME = 'absite-' + VERSION;
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'fonts/atkinson-hyperlegible-next.woff2',
+  'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'models/bypass.html', 'models/three.min.js', 'data/charts.js',
+  ...Array.from({ length: 35 }, (_, i) => `data/ch${String(i + 1).padStart(2, '0')}.js`)];
+
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(NAME);
+  await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
+  if (await caches.has('absite-v1')) await self.skipWaiting(); // replace version 1 without asking
+})()));
+
+// Other trainers live on the same address and share this cache storage. Remove only our own old copies.
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('absite-') && k !== NAME) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
+
+// Saved copy first, so it opens at once with no signal.
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
+  e.respondWith((async () => {
+    const hit = await (await caches.open(NAME)).match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    try { return await fetch(e.request); } catch (err) {
+      if (e.request.mode === 'navigate') return (await caches.open(NAME)).match('index.html');
+      throw err;
+    }
+  })());
+});
