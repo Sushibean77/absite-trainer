@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:Atkinson;src:url(../fonts/atkinson-hyperlegible-next.woff2) format("woff2");font-weight:200 800;font-display:swap}
-:root{color-scheme:light;--bg:#fff;--ink:#0d1f21;--mut:#48605f;--red:#a31e19;--line:#cfdada;--chip:#edf3f3;--mark:#5a2a8f;--on:#fff}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111a1b;--ink:#e6eded;--mut:#9db2b2;--red:#ff9f96;--line:#2c3c3d;--chip:#1a2627;--mark:#c0a5f1;--on:#1c1030}}
+:root{color-scheme:light;--bg:#fff;--ink:#111214;--mut:#555b62;--red:#c51d1d;--line:#d9dce0;--chip:#f1f2f4;--mark:#111214;--on:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17191c;--ink:#f2f3f5;--mut:#a8aeb5;--red:#ff8f86;--line:#33373d;--chip:#23262b;--mark:#f2f3f5;--on:#111214}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Atkinson,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -15,7 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Atkinson,syst
 #v{flex:1;position:relative;min-height:200px;touch-action:none;cursor:grab;overflow:hidden}
 #v canvas{display:block;position:absolute;inset:0}
 .l{position:absolute;left:0;top:0;font-weight:600;font-size:14px;line-height:1.15;white-space:nowrap;pointer-events:none;background:var(--bg);padding:2px 7px;border-radius:4px;border:1px solid var(--line)}
-.l.hot{color:#fff;background:#a31e19;border-color:#a31e19}
+.l.hot{color:#fff;background:#c51d1d;border-color:#c51d1d}
 footer{padding:10px 14px 12px;border-top:1px solid var(--line)}
 h1{font-weight:700;font-size:18px;line-height:1.2;margin:0 0 3px}
 h1.hot{color:var(--red)}
@@ -26,14 +26,12 @@ button.p{background:var(--mark);color:var(--on);border-color:var(--mark)}
 button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 #d{display:flex;gap:4px;flex:1 1 240px}
 #d button{flex:1;padding:0;font-size:15px}#d button[aria-current=step]{background:var(--ink);color:var(--bg)}
-small{color:var(--mut);font-size:13px;display:block;margin-top:6px}
 </style>
 </head>
 <body>
-<div id="v" role="img" aria-label="3D model of the bypass. Drag to rotate."></div>
+<div id="v" role="img" aria-label="3D model of the bypass"></div>
 <footer><h1 id="h">1. Before surgery</h1><p id="t">Loading the 3D model.</p>
-<div class="row"><button id="play" class="p">Pause</button><button id="prev">Back</button><button id="next">Next</button><div id="d"></div></div>
-<small>Drag to rotate, pinch or scroll to zoom. Simplified: limbs are short, and the Roux mesentery above the colon is trimmed so you can see behind it.</small></footer>
+<div class="row"><button id="play" class="p">Pause</button><button id="prev">Back</button><button id="next">Next</button><div id="d"></div></div></footer>
 <script src="three.min.js"></script>
 <script>
 {
