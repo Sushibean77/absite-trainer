@@ -1,8 +1,8 @@
 // Offline copy of the whole trainer. Change VERSION every time any file changes, or phones keep the old one.
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 const NAME = 'absite-' + VERSION;
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'fonts/atkinson-hyperlegible-next.woff2',
-  'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'models/bypass.html', 'models/three.min.js', 'data/charts.js',
+  'icon-32.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'models/bypass.html', 'models/three.min.js', 'data/charts.js',
   ...Array.from({ length: 35 }, (_, i) => `data/ch${String(i + 1).padStart(2, '0')}.js`)];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
